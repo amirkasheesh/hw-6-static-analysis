@@ -11,17 +11,21 @@ import pytest
 from ru.hse.client.Client import Client
 
 
-def _wait_port(process, port: int, timeout_s: float = 12.0) -> None:
+def _wait_ready(process, log: Path, port: int, timeout_s: float = 15.0) -> None:
+    # Jetty accepts TCP connections before Javalin registers the HTTP routes.
+    ready = f"Server is running on http://localhost:{port}"
     deadline = time.monotonic() + timeout_s
+    output = ""
     while time.monotonic() < deadline:
+        output = log.read_text(encoding="utf-8", errors="replace")
         if process.poll() is not None:
-            raise RuntimeError(f"Java server exited with code {process.returncode}")
-        try:
-            with socket.create_connection(("127.0.0.1", port), timeout=0.3):
-                return
-        except OSError:
-            time.sleep(0.1)
-    raise RuntimeError(f"Server did not start on port {port} within {timeout_s}s")
+            raise RuntimeError(
+                f"Java server exited with {process.returncode}\n{output}"
+            )
+        if ready in output:
+            return
+        time.sleep(0.1)
+    raise RuntimeError(f"Java server did not become ready in {timeout_s}s\n{output}")
 
 
 @pytest.fixture(scope="module")
@@ -40,14 +44,17 @@ def server_for_tests(tmp_path_factory):
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
 
-    with subprocess.Popen(
+    workdir = tmp_path_factory.mktemp("server")
+    log = workdir / "server.log"
+    with log.open("w", encoding="utf-8") as stdout, subprocess.Popen(
         [java, "-jar", str(jar), str(port)],
-        cwd=tmp_path_factory.mktemp("server"),
+        cwd=workdir,
+        stdout=stdout,
         stdin=subprocess.PIPE,
         text=True,
     ) as process:
         try:
-            _wait_port(process, port)
+            _wait_ready(process, log, port)
             yield f"http://127.0.0.1:{port}"
         finally:
             try:

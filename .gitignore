@@ -1,0 +1,29 @@
+# Local work and submission packages
+/_artifacts/
+/Task 6.pdf
+/*.zip
+/static-analysis.md
+/.github/modernize/
+
+# IDE, macOS and local settings
+.idea/
+.vscode/
+.DS_Store
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+.coverage
+htmlcov/
+
+# HSQLDB files from manual runs of the Java server
+/server/accounts.*
+/accounts.*
